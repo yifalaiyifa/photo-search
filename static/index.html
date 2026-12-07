@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>本地照片搜索</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #222; }
+  .topbar { position: sticky; top: 0; background: #fff; padding: 16px 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); z-index: 10; }
+  .search-row { display: flex; gap: 12px; max-width: 720px; margin: 0 auto; }
+  input[type=text] { flex: 1; padding: 10px 16px; font-size: 15px; border: 1px solid #ddd; border-radius: 8px; outline: none; }
+  input[type=text]:focus { border-color: #0fdc78; }
+  button { padding: 10px 20px; font-size: 15px; border: none; border-radius: 8px; background: #0fdc78; color: #004d26; cursor: pointer; }
+  button.secondary { background: #eee; color: #333; }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; max-width: 720px; margin: 12px auto 0; }
+  .quick span { padding: 4px 12px; background: #eef0f3; border-radius: 999px; font-size: 13px; cursor: pointer; }
+  .quick span:hover { background: #dff7ea; }
+  #info { max-width: 720px; margin: 10px auto 0; font-size: 13px; color: #888; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); cursor: pointer; }
+  .card img { width: 100%; height: 180px; object-fit: cover; display: block; }
+  .card .meta { padding: 10px 12px; }
+  .card .name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .tags { margin-top: 6px; }
+  .card .tags span { display: inline-block; font-size: 12px; color: #02743b; background: #e5fff2; border-radius: 4px; padding: 1px 6px; margin: 2px 4px 0 0; }
+  #viewer { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85); justify-content: center; align-items: center; z-index: 100; }
+  #viewer img { max-width: 92%; max-height: 92%; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="search-row">
+    <input type="text" id="q" placeholder="搜索照片：人物、风景、海边、美食……">
+    <button onclick="doSearch()">搜索</button>
+    <button class="secondary" onclick="startScan()">扫描照片库</button>
+  </div>
+  <div class="quick" id="quick"></div>
+  <div id="info"></div>
+</div>
+<div class="grid" id="grid"></div>
+<div id="viewer" onclick="this.style.display='none'"><img id="viewer-img"></div>
+
+<script>
+const QUICK_TAGS = ["人物", "风景", "建筑", "美食", "动物", "夜景", "海边", "雪景", "自拍"];
+let token = localStorage.getItem("photo_token") || "";
+
+async function api(path, options = {}) {
+  options.headers = Object.assign({ "Authorization": "Bearer " + token }, options.headers);
+  const res = await fetch(path, options);
+  if (res.status === 401) {
+    token = prompt("请输入 API token：") || "";
+    localStorage.setItem("photo_token", token);
+    return api(path, options);
+  }
+  return res.json();
+}
+
+function render(data) {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  document.getElementById("info").textContent = `共 ${data.count} 张照片`;
+  for (const p of data.results) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<img src="${p.thumb}" loading="lazy">
+      <div class="meta"><div class="name" title="${p.filename}">${p.filename}</div>
+      <div class="tags">${p.tags.map(t => `<span>${t}</span>`).join("")}</div></div>`;
+    card.onclick = () => {
+      document.getElementById("viewer-img").src = p.file;
+      document.getElementById("viewer").style.display = "flex";
+    };
+    grid.appendChild(card);
+  }
+}
+
+async function doSearch() {
+  const q = document.getElementById("q").value.trim();
+  render(await api("/api/search?q=" + encodeURIComponent(q)));
+}
+
+async function startScan() {
+  const r = await api("/api/scan", { method: "POST" });
+  document.getElementById("info").textContent = r.msg;
+  const timer = setInterval(async () => {
+    const s = await api("/api/scan/status");
+    document.getElementById("info").textContent = `扫描中 ${s.done}/${s.total}` + (s.error ? "｜" + s.error : "");
+    if (!s.running) { clearInterval(timer); doSearch(); }
+  }, 2000);
+}
+
+document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+const quick = document.getElementById("quick");
+for (const t of QUICK_TAGS) {
+  const el = document.createElement("span");
+  el.textContent = t;
+  el.onclick = () => { document.getElementById("q").value = t; doSearch(); };
+  quick.appendChild(el);
+}
+doSearch();
+</script>
+</body>
+</html>
