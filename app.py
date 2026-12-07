@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -13,6 +15,16 @@ CONFIG = json.loads((BASE_DIR / "config.json").read_text(encoding="utf-8"))
 
 app = FastAPI(title="本地照片搜索")
 init_db()
+
+
+def _auto_scan():
+    """每 30 秒自动扫描照片目录，新照片自动识别入库。"""
+    while True:
+        start_scan(CONFIG["photo_dir"])
+        time.sleep(30)
+
+
+threading.Thread(target=_auto_scan, daemon=True).start()
 
 
 def auth(authorization: str = Header(default="")):
