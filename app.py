@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from db import get_db, init_db
-from indexer import start_scan, scan_status
+from indexer import semantic_search, start_scan, scan_status
 
 BASE_DIR = Path(__file__).parent
 CONFIG = json.loads((BASE_DIR / "config.json").read_text(encoding="utf-8"))
@@ -39,7 +39,36 @@ def _row_to_dict(row):
         "tags": json.loads(row["tags"]),
         "thumb": f"/thumbs/{row['id']}.jpg",
         "file": f"/api/photo/{row['id']}/file",
+        "favorite": bool(row["favorite"]),
     }
+
+
+@app.get("/api/semantic_search")
+def semantic(q: str, _: None = Depends(auth)):
+    hits = semantic_search(q)
+    if not hits:
+        return {"count": 0, "results": []}
+    ids = [h["id"] for h in hits]
+    placeholders = ",".join("?" * len(ids))
+    with get_db() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM photos WHERE id IN ({placeholders})", ids
+        ).fetchall()
+    by_id = {r["id"]: _row_to_dict(r) for r in rows}
+    return {
+        "count": len(hits),
+        "results": [dict(by_id[h["id"]], score=h["score"]) for h in hits],
+    }
+
+
+@app.post("/api/favorite/{photo_id}")
+def favorite(photo_id: int, _: None = Depends(auth)):
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE photos SET favorite = 1 - COALESCE(favorite, 0) WHERE id=?",
+            (photo_id,),
+        )
+    return {"ok": True}
 
 
 @app.get("/api/search")

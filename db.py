@@ -26,3 +26,6 @@ def init_db():
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_photos_filename ON photos(filename)"
         )
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(photos)")]
+        if "favorite" not in cols:
+            conn.execute("ALTER TABLE photos ADD COLUMN favorite INTEGER DEFAULT 0")

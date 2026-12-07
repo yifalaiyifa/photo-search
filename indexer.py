@@ -100,6 +100,28 @@ def _scan(photo_dir: str):
         scan_status["running"] = False
 
 
+def semantic_search(query: str, limit: int = 50):
+    """自然语言搜图：计算查询文本与每张照片的相似度并排序。"""
+    import torch
+
+    model, processor = _load_model()
+    results = []
+    with get_db() as conn:
+        rows = conn.execute("SELECT id, path FROM photos").fetchall()
+    for row in rows:
+        try:
+            with Image.open(row["path"]) as img:
+                img = ImageOps.exif_transpose(img).convert("RGB")
+            inputs = processor(text=[query], images=img, return_tensors="pt", padding=True)
+            with torch.no_grad():
+                score = model(**inputs).logits_per_image[0][0].item()
+            results.append({"id": row["id"], "score": round(score, 3)})
+        except Exception:
+            continue
+    results.sort(key=lambda x: -x["score"])
+    return results[:limit]
+
+
 def start_scan(photo_dir: str) -> bool:
     """后台启动扫描；已在运行则返回 False。"""
     with _scan_lock:

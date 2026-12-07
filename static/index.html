@@ -3,46 +3,131 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>本地照片搜索</title>
+<title>相册 · 智能搜索</title>
 <style>
+  :root {
+    --bg: #fafbfc; --surface: #ffffff; --text: #1a1d21; --muted: #8a9199;
+    --border: #eceef0; --accent: #0ab861; --accent-soft: #e6f8ef;
+    --shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.06);
+    --topbar-bg: rgba(250,251,252,.85);
+  }
+  [data-theme=dark] {
+    --bg: #121417; --surface: #1b1e22; --text: #e8eaed; --muted: #9aa1a9;
+    --border: #2a2e33; --accent: #32f08c; --accent-soft: #173325;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.35);
+    --topbar-bg: rgba(18,20,23,.85);
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #222; }
-  .topbar { position: sticky; top: 0; background: #fff; padding: 16px 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); z-index: 10; }
-  .search-row { display: flex; gap: 12px; max-width: 720px; margin: 0 auto; }
-  input[type=text] { flex: 1; padding: 10px 16px; font-size: 15px; border: 1px solid #ddd; border-radius: 8px; outline: none; }
-  input[type=text]:focus { border-color: #0fdc78; }
-  button { padding: 10px 20px; font-size: 15px; border: none; border-radius: 8px; background: #0fdc78; color: #004d26; cursor: pointer; }
-  button.secondary { background: #eee; color: #333; }
-  .quick { display: flex; gap: 8px; flex-wrap: wrap; max-width: 720px; margin: 12px auto 0; }
-  .quick span { padding: 4px 12px; background: #eef0f3; border-radius: 999px; font-size: 13px; cursor: pointer; }
-  .quick span:hover { background: #dff7ea; }
-  #info { max-width: 720px; margin: 10px auto 0; font-size: 13px; color: #888; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; padding: 24px; max-width: 1400px; margin: 0 auto; }
-  .card { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); cursor: pointer; }
-  .card img { width: 100%; height: 180px; object-fit: cover; display: block; }
-  .card .meta { padding: 10px 12px; }
-  .card .name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card .tags { margin-top: 6px; }
-  .card .tags span { display: inline-block; font-size: 12px; color: #02743b; background: #e5fff2; border-radius: 4px; padding: 1px 6px; margin: 2px 4px 0 0; }
-  #viewer { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85); justify-content: center; align-items: center; z-index: 100; }
-  #viewer img { max-width: 92%; max-height: 92%; }
+  body {
+    font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    -webkit-font-smoothing: antialiased; transition: background .2s, color .2s;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--topbar-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border); padding: 20px 32px 16px;
+  }
+  .topbar-inner { max-width: 1200px; margin: 0 auto; }
+  .brand { font-size: 20px; font-weight: 650; letter-spacing: .3px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .brand svg { color: var(--accent); }
+  .search-row { display: flex; gap: 10px; align-items: center; }
+  .search-box {
+    flex: 1; display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 0 16px; box-shadow: var(--shadow);
+  }
+  .search-box svg { color: var(--muted); flex-shrink: 0; }
+  .search-box input {
+    flex: 1; border: none; outline: none; background: transparent;
+    padding: 13px 0; font-size: 15px; color: var(--text);
+  }
+  .search-box input::placeholder { color: var(--muted); }
+  .search-box:focus-within { border-color: var(--accent); }
+  .btn {
+    padding: 12px 20px; font-size: 14px; font-weight: 550; border: none;
+    border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer;
+    transition: filter .15s;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn.ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn.icon { padding: 12px 14px; line-height: 0; }
+  .options { display: flex; align-items: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+  .chip {
+    padding: 5px 14px; font-size: 13px; border-radius: 999px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    transition: all .15s; user-select: none;
+  }
+  .chip:hover, .chip.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+  .toggle input { accent-color: var(--accent); cursor: pointer; }
+  .info { max-width: 1200px; margin: 14px auto 0; font-size: 13px; color: var(--muted); min-height: 18px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 20px; padding: 8px 32px 40px; max-width: 1264px; margin: 0 auto;
+  }
+  .card {
+    background: var(--surface); border-radius: 16px; overflow: hidden;
+    box-shadow: var(--shadow); cursor: zoom-in; position: relative;
+    transition: transform .18s, box-shadow .18s;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 8px 28px rgba(16,24,40,.12); }
+  .card img { width: 100%; height: 200px; object-fit: cover; display: block; }
+  .meta { padding: 12px 14px 14px; }
+  .name { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .tags span { font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 8px; }
+  .fav {
+    position: absolute; top: 10px; right: 10px; width: 34px; height: 34px;
+    border: none; border-radius: 50%; background: rgba(255,255,255,.9);
+    cursor: pointer; font-size: 16px; line-height: 1; color: #c0c4c9;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .15s;
+  }
+  .fav:hover { transform: scale(1.12); }
+  .fav.on { color: #f43f5e; }
+  .empty { grid-column: 1/-1; text-align: center; color: var(--muted); padding: 80px 0; font-size: 15px; }
+  #viewer {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(10,12,14,.88); backdrop-filter: blur(8px);
+    justify-content: center; align-items: center; cursor: zoom-out;
+  }
+  #viewer img { max-width: 90%; max-height: 88%; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #viewer .close { position: absolute; top: 24px; right: 32px; color: #fff; font-size: 32px; opacity: .7; }
+  @media (max-width: 640px) {
+    .topbar { padding: 16px; } .grid { padding: 8px 16px 32px; gap: 12px; }
+    .btn span.txt { display: none; }
+  }
 </style>
 </head>
 <body>
 <div class="topbar">
-  <div class="search-row">
-    <input type="text" id="q" placeholder="搜索照片：人物、风景、海边、美食……">
-    <button onclick="doSearch()">搜索</button>
-    <button class="secondary" onclick="startScan()">扫描照片库</button>
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+      相册
+    </div>
+    <div class="search-row">
+      <div class="search-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
+        <input type="text" id="q" placeholder="搜索照片，试试「风景」「美食」或一句话……">
+      </div>
+      <button class="btn" onclick="doSearch()">搜索</button>
+      <button class="btn ghost icon" title="深浅色切换" onclick="toggleTheme()">◐</button>
+    </div>
+    <div class="options">
+      <div class="chips" id="chips"></div>
+      <label class="toggle"><input type="checkbox" id="semantic"> 智能语义搜索</label>
+    </div>
+    <div class="info" id="info"></div>
   </div>
-  <div class="quick" id="quick"></div>
-  <div id="info"></div>
 </div>
 <div class="grid" id="grid"></div>
-<div id="viewer" onclick="this.style.display='none'"><img id="viewer-img"></div>
+<div id="viewer"><span class="close">✕</span><img id="viewer-img"></div>
 
 <script>
-const QUICK_TAGS = ["人物", "风景", "建筑", "美食", "动物", "夜景", "海边", "雪景", "自拍"];
+const QUICK_TAGS = ["人物", "风景", "美食", "动物", "夜景", "海边", "雪景", "自拍"];
 let token = localStorage.getItem("photo_token") || "";
 
 async function api(path, options = {}) {
@@ -56,18 +141,32 @@ async function api(path, options = {}) {
   return res.json();
 }
 
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
 function render(data) {
   const grid = document.getElementById("grid");
   grid.innerHTML = "";
   document.getElementById("info").textContent = `共 ${data.count} 张照片`;
+  if (!data.count) { grid.innerHTML = '<div class="empty">没有找到相关照片，换个关键词试试</div>'; return; }
   for (const p of data.results) {
     const card = document.createElement("div");
     card.className = "card";
-    card.innerHTML = `<img src="${p.thumb}" loading="lazy">
-      <div class="meta"><div class="name" title="${p.filename}">${p.filename}</div>
-      <div class="tags">${p.tags.map(t => `<span>${t}</span>`).join("")}</div></div>`;
-    card.onclick = () => {
-      document.getElementById("viewer-img").src = p.file;
+    card.innerHTML = `<img src="${p.thumb}" loading="lazy" alt="">
+      <button class="fav ${p.favorite ? "on" : ""}" title="收藏">♥</button>
+      <div class="meta"><div class="name" title="${esc(p.filename)}">${esc(p.filename)}</div>
+      <div class="tags">${p.tags.map(t => `<span>${esc(t)}</span>`).join("")}</div></div>`;
+    card.querySelector(".fav").onclick = async e => {
+      e.stopPropagation();
+      await api("/api/favorite/" + p.id, { method: "POST" });
+      e.target.classList.toggle("on");
+    };
+    card.onclick = async () => {
+      const res = await fetch(p.file, { headers: { "Authorization": "Bearer " + token } });
+      if (!res.ok) { alert("原图加载失败"); return; }
+      const url = URL.createObjectURL(await res.blob());
+      const img = document.getElementById("viewer-img");
+      img.onload = () => URL.revokeObjectURL(url);
+      img.src = url;
       document.getElementById("viewer").style.display = "flex";
     };
     grid.appendChild(card);
@@ -76,27 +175,40 @@ function render(data) {
 
 async function doSearch() {
   const q = document.getElementById("q").value.trim();
-  render(await api("/api/search?q=" + encodeURIComponent(q)));
+  const semantic = document.getElementById("semantic").checked && q;
+  document.getElementById("info").textContent = semantic ? "AI 语义匹配中……" : "搜索中……";
+  const data = await api(semantic
+    ? "/api/semantic_search?q=" + encodeURIComponent(q)
+    : "/api/search?q=" + encodeURIComponent(q));
+  render(data);
+  if (semantic) document.getElementById("info").textContent = `共 ${data.count} 张照片，已按匹配度排序`;
 }
 
-async function startScan() {
-  const r = await api("/api/scan", { method: "POST" });
-  document.getElementById("info").textContent = r.msg;
-  const timer = setInterval(async () => {
-    const s = await api("/api/scan/status");
-    document.getElementById("info").textContent = `扫描中 ${s.done}/${s.total}` + (s.error ? "｜" + s.error : "");
-    if (!s.running) { clearInterval(timer); doSearch(); }
-  }, 2000);
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  document.documentElement.dataset.theme = dark ? "" : "dark";
+  localStorage.setItem("photo_theme", dark ? "" : "dark");
 }
 
 document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
-const quick = document.getElementById("quick");
+document.getElementById("viewer").onclick = () => document.getElementById("viewer").style.display = "none";
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("viewer").style.display = "none"; });
+
+const chips = document.getElementById("chips");
 for (const t of QUICK_TAGS) {
   const el = document.createElement("span");
-  el.textContent = t;
-  el.onclick = () => { document.getElementById("q").value = t; doSearch(); };
-  quick.appendChild(el);
+  el.className = "chip"; el.textContent = t;
+  el.onclick = () => {
+    document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+    el.classList.add("active");
+    document.getElementById("q").value = t;
+    document.getElementById("semantic").checked = false;
+    doSearch();
+  };
+  chips.appendChild(el);
 }
+
+document.documentElement.dataset.theme = localStorage.getItem("photo_theme") || "";
 doSearch();
 </script>
 </body>
